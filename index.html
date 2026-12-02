@@ -1,0 +1,1289 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Référentiel Interactif BIM Revit — ISO 19650 / ISO 22014 (V4)</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  body {
+    background-color: #F8F7F4;
+    color: #1E293B;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  .chart-container {
+    position: relative;
+    width: 100%;
+    max-width: 600px;
+    margin-left: auto;
+    margin-right: auto;
+    height: 300px;
+    max-height: 400px;
+  }
+  @media (min-width: 768px) {
+    .chart-container {
+      height: 340px;
+    }
+  }
+  .tab-active {
+    border-bottom: 3px solid #0F766E;
+    color: #0F766E;
+    font-weight: 600;
+  }
+  .tab-inactive {
+    border-bottom: 3px solid transparent;
+    color: #475569;
+  }
+  .tab-inactive:hover {
+    color: #1E293B;
+    border-bottom-color: #CBD5E1;
+  }
+</style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-teal-100 selection:text-teal-900">
+
+<!-- Chosen Palette: Warm Architectural Stone & Slate (#F8F7F4 background, #FFFFFF cards, #1E293B primary slate ink, #0F766E deep architectural teal accent, #B45309 warm terracotta alert accent) -->
+
+<!-- Application Structure Plan: The SPA transforms the V4 Revit BIM Standards manual into an operational, task-oriented engineering workbench divided into 5 interactive views: (1) Générateur & Validateur en Direct (live syntax builder & auditor enforcing the 75-char limit, PascalCase, 4-digit dimensions, and banned characters), (2) Architecture 3 Couches & Règles (interactive layer explorer and 10-discipline matrix), (3) Catalogue Revit & Matériaux (searchable, multi-filter database of validated families, types, materials, and subcategories with interactive charts), (4) Paramètres, IFC & Gabarit (.rte) (shared parameters registry with _mtrl suffix rules, IFC mapping, and .rte view naming structure), and (5) Checklist Gatekeeper & Gouvernance (interactive QA audit tracker with live completion score and geometric hygiene thresholds). This non-linear structure prioritizes daily modeler productivity and BIM Manager verification over static document reading. -->
+
+<!-- Visualization & Content Choices: 
+1. Catalogue Distribution by Discipline -> Goal: Inform & Compare -> Donut Chart (Chart.js Canvas) -> Hover tooltips & dynamic sync -> Gives immediate visibility on library coverage across A, S, M, P, E, I -> Chart.js (NO SVG).
+2. Shared & Native Parameters Breakdown -> Goal: Organize & Compare -> Horizontal Bar Chart (Chart.js Canvas) -> Interactive category filter -> Visualizes metadata distribution across IFC, Uniclass 2015, Performance, and COBie -> Chart.js (NO SVG).
+3. Live Name Builder & Syntax Validator -> Goal: Interact & Verify -> Custom HTML Form + Vanilla JS Regex Engine -> Real-time generation, character counter (max 75), error highlighting, and clipboard copy -> Eliminates human naming errors before Revit import -> Vanilla JS (NO SVG).
+4. 3-Layer Architecture & Gatekeeper Checklist -> Goal: Organize & Track -> Interactive HTML/CSS Grid Cards & Progress Tracker -> Click-to-inspect layers and persistent session checkboxes -> Facilitates onboarding and Gatekeeper QA -> HTML/Tailwind + JS (NO SVG).
+-->
+
+<!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+<header class="bg-white border-b border-stone-200 sticky top-0 z-30 shadow-sm">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between py-4 gap-3">
+      <div>
+        <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-teal-700">
+          <span>📐 Référentiel Interne BIM • Version 4</span>
+          <span class="text-stone-300">|</span>
+          <span>ISO 19650 • ISO 22014:2024 • NBS v2.2</span>
+        </div>
+        <h1 class="text-xl sm:text-2xl font-bold text-slate-900 mt-0.5">
+          Convention de Nommage &amp; Standards Revit
+        </h1>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <span class="px-2.5 py-1 rounded-full bg-stone-100 text-slate-700 border border-stone-200 font-medium">Uniclass 2015</span>
+        <span class="px-2.5 py-1 rounded-full bg-stone-100 text-slate-700 border border-stone-200 font-medium">XP P07-150</span>
+        <span class="px-2.5 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200 font-semibold">Max 75 car. • PascalCase</span>
+      </div>
+    </div>
+
+    <nav aria-label="Navigation principale" class="flex overflow-x-auto space-x-6 -mb-px text-sm">
+      <button type="button" data-tab="validator" class="nav-btn tab-active whitespace-nowrap py-3 px-1 transition-colors">
+        🛠️ Générateur &amp; Validateur
+      </button>
+      <button type="button" data-tab="architecture" class="nav-btn tab-inactive whitespace-nowrap py-3 px-1 transition-colors">
+        🧱 Architecture 3 Couches &amp; Règles
+      </button>
+      <button type="button" data-tab="catalog" class="nav-btn tab-inactive whitespace-nowrap py-3 px-1 transition-colors">
+        📚 Catalogue Revit &amp; Matériaux
+      </button>
+      <button type="button" data-tab="parameters" class="nav-btn tab-inactive whitespace-nowrap py-3 px-1 transition-colors">
+        ⚙️ Paramètres, IFC &amp; Gabarit (.rte)
+      </button>
+      <button type="button" data-tab="gatekeeper" class="nav-btn tab-inactive whitespace-nowrap py-3 px-1 transition-colors">
+        ✅ Checklist Gatekeeper
+      </button>
+    </nav>
+  </div>
+</header>
+
+<main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+
+  <section class="grid grid-cols-2 lg:grid-cols-4 gap-4" aria-label="Indicateurs clés du référentiel">
+    <div class="bg-white rounded-xl p-4 border border-stone-200 shadow-sm">
+      <div class="text-xs font-medium text-slate-500 uppercase tracking-wide">Structuration</div>
+      <div class="text-2xl font-bold text-slate-900 mt-1">3 Couches</div>
+      <div class="text-xs text-slate-600 mt-1">Famille (.rfa) → Type → Métadonnées</div>
+    </div>
+    <div class="bg-white rounded-xl p-4 border border-stone-200 shadow-sm">
+      <div class="text-xs font-medium text-slate-500 uppercase tracking-wide">Disciplines Agence</div>
+      <div class="text-2xl font-bold text-teal-700 mt-1">8 Codes</div>
+      <div class="text-xs text-slate-600 mt-1">A, S, M, P, E, F, L, Z (ISO 19650)</div>
+    </div>
+    <div class="bg-white rounded-xl p-4 border border-stone-200 shadow-sm">
+      <div class="text-xs font-medium text-slate-500 uppercase tracking-wide">Plafond NBS v2.2</div>
+      <div class="text-2xl font-bold text-amber-700 mt-1">≤ 75 Car.</div>
+      <div class="text-xs text-slate-600 mt-1">Zéro accent, espace ou unité (mm/Deg)</div>
+    </div>
+    <div class="bg-white rounded-xl p-4 border border-stone-200 shadow-sm">
+      <div class="text-xs font-medium text-slate-500 uppercase tracking-wide">Normalisation Cotes</div>
+      <div class="text-2xl font-bold text-slate-900 mt-1">4 Chiffres</div>
+      <div class="text-xs text-slate-600 mt-1">En mm avec zéros initiaux (ex. 0830)</div>
+    </div>
+  </section>
+
+  <!-- SECTION 1: GENERATEUR & VALIDATEUR EN DIRECT -->
+  <section id="tab-validator" class="tab-panel space-y-6">
+    <div class="bg-white rounded-xl p-6 border border-stone-200 shadow-sm">
+      <h2 class="text-lg font-bold text-slate-900">Outil Opérationnel : Générateur &amp; Auditeur Syntaxique</h2>
+      <p class="text-sm text-slate-600 mt-1 leading-relaxed">
+        Cette section traduit les règles syntaxiques strictes de la <strong>Section I et II du rapport V4</strong> en un assistant interactif. Utilisez le constructeur guidé pour assembler un nom de famille (Couche 1), un nom de type (Couche 2) ou un matériau (Couche 3) sans erreur, ou collez un identifiant existant de votre maquette Revit dans l'auditeur pour vérifier instantanément sa conformité (longueur ≤ 75 caractères, absence d'accents/espaces, format PascalCase et zéros initiaux).
+      </p>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
+        <div class="bg-stone-50 rounded-xl p-5 border border-stone-200 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-semibold text-slate-900">1. Constructeur Guidé</h3>
+            <select id="builder-layer" class="text-xs bg-white border border-stone-300 rounded-lg px-2.5 py-1.5 font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600">
+              <option value="couche1">Couche 1 : Famille (.rfa)</option>
+              <option value="couche2">Couche 2 : Type Revit</option>
+              <option value="couche3">Couche 3 : Matériau</option>
+              <option value="vue">Gabarit (.rte) : Vue / Nomenclature</option>
+            </select>
+          </div>
+
+          <div id="builder-fields" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <!-- Dynamically populated by JS -->
+          </div>
+
+          <div class="pt-2">
+            <div class="text-xs font-medium text-slate-500 mb-1">Résultat généré automatiquement :</div>
+            <div class="flex items-center justify-between gap-2 bg-white border border-teal-300 rounded-lg px-3 py-2.5">
+              <code id="builder-output" class="text-sm font-bold text-teal-800 break-all">A_Porte_Interieure_Simple</code>
+              <button type="button" id="copy-generated-btn" class="shrink-0 text-xs bg-teal-700 hover:bg-teal-800 text-white font-medium px-3 py-1.5 rounded-md transition-colors">
+                Copier
+              </button>
+            </div>
+            <div id="copy-feedback" class="text-xs text-teal-700 font-medium mt-1 h-4"></div>
+          </div>
+        </div>
+
+        <div class="bg-stone-50 rounded-xl p-5 border border-stone-200 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-semibold text-slate-900">2. Auditeur de Conformité Instantané</h3>
+            <span id="audit-char-count" class="text-xs font-mono px-2 py-0.5 rounded bg-stone-200 text-slate-700">0 / 75 car.</span>
+          </div>
+
+          <div>
+            <label for="audit-input" class="block text-xs font-medium text-slate-600 mb-1">
+              Saisissez ou collez un nom Revit à contrôler :
+            </label>
+            <input type="text" id="audit-input" value="E_Courbure_1.5D_PVC" placeholder="Ex: A_Porte_Interieure_Simple ou 0830x2040" class="w-full bg-white border border-stone-300 rounded-lg px-3 py-2 text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600">
+          </div>
+
+          <div class="flex flex-wrap gap-1.5">
+            <span class="text-xs text-slate-500 self-center mr-1">Tester un piège Revit :</span>
+            <button type="button" data-sample="E_Courbure_1.5D_PVC" class="sample-btn text-xs bg-white hover:bg-stone-100 border border-stone-300 rounded px-2 py-1 text-slate-700">❌ Point décimal</button>
+            <button type="button" data-sample="Porte simple 83x204 cm" class="sample-btn text-xs bg-white hover:bg-stone-100 border border-stone-300 rounded px-2 py-1 text-slate-700">❌ Espaces/Unité</button>
+            <button type="button" data-sample="Mur de base : Standard" class="sample-btn text-xs bg-white hover:bg-stone-100 border border-stone-300 rounded px-2 py-1 text-slate-700">❌ Standard / :</button>
+            <button type="button" data-sample="A_Niche_Murale_Rectangulaire" class="sample-btn text-xs bg-white hover:bg-stone-100 border border-stone-300 rounded px-2 py-1 text-slate-700">✅ Famille 3 Couches</button>
+            <button type="button" data-sample="0100_Metal_PeintureIvoire_Dec0125" class="sample-btn text-xs bg-white hover:bg-stone-100 border border-stone-300 rounded px-2 py-1 text-slate-700">✅ Panneau</button>
+            <button type="button" data-sample="A_N0" class="sample-btn text-xs bg-white hover:bg-stone-100 border border-stone-300 rounded px-2 py-1 text-slate-700">✅ Vue .rte</button>
+          </div>
+
+          <div id="audit-results" class="space-y-2 pt-1">
+            <!-- Dynamically populated audit diagnostics -->
+          </div>
+        </div>
+      </div>
+
+      <!-- NEW: AVANT / APRES CHEAT SHEET FOR ALL TEAM MEMBERS -->
+      <div class="mt-8 pt-6 border-t border-stone-200">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Guide Rapide « ❌ Avant (Revit brut) vs. ✅ Après (Charte V3 + Annexe) »</h3>
+            <p class="text-xs text-slate-600">Exemples concrets permettant à chaque projeteur de corriger les erreurs courantes en quelques secondes.</p>
+          </div>
+          <span class="text-xs font-medium px-2.5 py-1 rounded bg-teal-50 text-teal-800 border border-teal-200">Zéro redondance • Tri automatique</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-stone-200 text-slate-500 bg-stone-50 uppercase">
+                <th class="py-2.5 px-3">Objet / Contexte</th>
+                <th class="py-2.5 px-3">❌ Nom Revit Brut (À bannir)</th>
+                <th class="py-2.5 px-3">✅ Nom Conforme (V3 / Annexe)</th>
+                <th class="py-2.5 px-3">Règle appliquée</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-stone-100">
+              <tr class="hover:bg-stone-50">
+                <td class="py-2.5 px-3 font-semibold text-slate-900">Porte intérieure (Famille + Type)</td>
+                <td class="py-2.5 px-3 text-slate-500 line-through">PP_Int. Simple : 83 x 204 cm</td>
+                <td class="py-2.5 px-3 font-mono text-teal-800 font-semibold">A_Porte_Interieure_Simple : 0830x2040</td>
+                <td class="py-2.5 px-3 text-slate-600">Préfixe rôle <code>A_</code>, PascalCase, cotes en mm sur 4 chiffres sans unité.</td>
+              </tr>
+              <tr class="hover:bg-stone-50">
+                <td class="py-2.5 px-3 font-semibold text-slate-900">Niche murale (100 % occurrence)</td>
+                <td class="py-2.5 px-3 text-slate-500 line-through">Niche_Murale : Standard</td>
+                <td class="py-2.5 px-3 font-mono text-teal-800 font-semibold">A_Niche_Murale_Rectangulaire : ParDefaut</td>
+                <td class="py-2.5 px-3 text-slate-600">Toutes cotes pilotées en occurrence → type unique <code>ParDefaut</code>.</td>
+              </tr>
+              <tr class="hover:bg-stone-50">
+                <td class="py-2.5 px-3 font-semibold text-slate-900">Raccord canalisation (Type)</td>
+                <td class="py-2.5 px-3 text-slate-500 line-through">Coude_Acier noir : Coude Acier 1.5D</td>
+                <td class="py-2.5 px-3 font-mono text-teal-800 font-semibold">M_Coude_AcierNoir : 1p5D</td>
+                <td class="py-2.5 px-3 text-slate-600">Non-redondance du nom de famille + point remplacé par <code>p</code>.</td>
+              </tr>
+              <tr class="hover:bg-stone-50">
+                <td class="py-2.5 px-3 font-semibold text-slate-900">Mur de base (Famille système)</td>
+                <td class="py-2.5 px-3 text-slate-500 line-through">Mur de base : Extérieur - Brique 22cm</td>
+                <td class="py-2.5 px-3 font-mono text-teal-800 font-semibold">Mur de base : Ext_Brique_0220</td>
+                <td class="py-2.5 px-3 text-slate-600">Fonction en tête (<code>Ext_</code>/<code>Int_</code>), épaisseur sur 4 chiffres en mm.</td>
+              </tr>
+              <tr class="hover:bg-stone-50">
+                <td class="py-2.5 px-3 font-semibold text-slate-900">Vue en plan (.rte)</td>
+                <td class="py-2.5 px-3 text-slate-500 line-through">Plan d'étage : Niveau 0 - Copie 1 (???)</td>
+                <td class="py-2.5 px-3 font-mono text-teal-800 font-semibold">Plan d'étage : A_N0 (01_RENDU)</td>
+                <td class="py-2.5 px-3 text-slate-600">Formule courte <code>[Rôle]_[RepèreCourt]</code> classée par usage.</td>
+              </tr>
+              <tr class="hover:bg-stone-50">
+                <td class="py-2.5 px-3 font-semibold text-slate-900">Étiquette 2D / Annotation</td>
+                <td class="py-2.5 px-3 text-slate-500 line-through">Étiquette de porte : Type 1</td>
+                <td class="py-2.5 px-3 font-mono text-teal-800 font-semibold">Z_Etiquette_Porte : Numero_LargeurHauteur</td>
+                <td class="py-2.5 px-3 text-slate-600">Annotations transverses sous rôle <code>Z_</code>, variante explicite.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 2: ARCHITECTURE 3 COUCHES & REGLES -->
+  <section id="tab-architecture" class="tab-panel hidden space-y-6">
+    <div class="bg-white rounded-xl p-6 border border-stone-200 shadow-sm">
+      <h2 class="text-lg font-bold text-slate-900">Architecture de Dénomination en 3 Couches &amp; Règles Syntaxiques</h2>
+      <p class="text-sm text-slate-600 mt-1 leading-relaxed">
+        Cette vue présente le cœur méthodologique issu des <strong>Sections I et II du rapport</strong>. Chaque objet Revit est décomposé du général au particulier sur trois couches complémentaires afin de supprimer toute redondance entre le nom de la famille, ses déclinaisons de types et ses métadonnées IFC/Uniclass. Cliquez sur chaque couche pour afficher sa formule exacte, ses règles d'application et ses cas particuliers (familles système, mot-clé <code>ParDefaut</code>).
+      </p>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
+        <button type="button" data-layer="1" class="layer-card text-left p-5 rounded-xl border-2 border-teal-600 bg-teal-50/40 transition-all">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-teal-700">Couche 1 • Fichier / Arborescence</span>
+            <span class="text-lg">📁</span>
+          </div>
+          <h3 class="font-bold text-slate-900 mt-2">Nom de la Famille (.rfa)</h3>
+          <p class="text-xs text-slate-600 mt-1">Structure à 3 ou 4 champs séparés par des tirets bas (<code>_</code>).</p>
+          <div class="mt-3 text-xs font-mono bg-white px-2.5 py-1.5 rounded border border-teal-200 text-teal-900">
+            [Rôle]_[Type]_[Sous-type]_[Diff]
+          </div>
+        </button>
+
+        <button type="button" data-layer="2" class="layer-card text-left p-5 rounded-xl border border-stone-200 bg-white hover:border-stone-300 transition-all">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Couche 2 • Déclinaisons</span>
+            <span class="text-lg">📏</span>
+          </div>
+          <h3 class="font-bold text-slate-900 mt-2">Nom du Type Revit</h3>
+          <p class="text-xs text-slate-600 mt-1">Porte uniquement la variation (dimensions, matériau) sans répéter la famille.</p>
+          <div class="mt-3 text-xs font-mono bg-stone-50 px-2.5 py-1.5 rounded border border-stone-200 text-slate-800">
+            [Taille]_[Materiau]_[Perf]_[Option]
+          </div>
+        </button>
+
+        <button type="button" data-layer="3" class="layer-card text-left p-5 rounded-xl border border-stone-200 bg-white hover:border-stone-300 transition-all">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Couche 3 • Métadonnées</span>
+            <span class="text-lg">🏷️</span>
+          </div>
+          <h3 class="font-bold text-slate-900 mt-2">Catégorie, Matériaux &amp; Données</h3>
+          <p class="text-xs text-slate-600 mt-1">Sous-catégories PascalCase, matériaux 3 champs et codes Uniclass/IFC.</p>
+          <div class="mt-3 text-xs font-mono bg-stone-50 px-2.5 py-1.5 rounded border border-stone-200 text-slate-800">
+            [Famille]_[SousType]_[Finition]
+          </div>
+        </button>
+      </div>
+
+      <div id="layer-detail-panel" class="mt-6 bg-stone-50 rounded-xl p-5 border border-stone-200">
+        <!-- Populated dynamically by JS -->
+      </div>
+
+      <!-- NEW: END-TO-END WORKED EXAMPLES TRACED ACROSS ALL 3 LAYERS -->
+      <div class="mt-6 pt-6 border-t border-stone-200">
+        <h3 class="text-base font-bold text-slate-900">Exemples Complets de A à Z : Un Objet Tracé sur les 3 Couches</h3>
+        <p class="text-xs text-slate-600 mt-1 mb-4">
+          Visualisez comment le nom du fichier (Couche 1), ses variantes dimensionnelles (Couche 2) et ses métadonnées Revit/IFC (Couche 3) s'articulent sans aucune répétition.
+        </p>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+          <div class="rounded-xl border border-teal-200 bg-teal-50/30 p-4 space-y-2.5">
+            <div class="flex items-center justify-between border-b border-teal-200 pb-2">
+              <span class="font-bold text-teal-900 text-sm">Exemple A • Bloc-porte intérieur simple (Architecture)</span>
+              <span class="px-2 py-0.5 rounded bg-teal-700 text-white font-mono text-[11px]">Rôle A</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <div class="text-slate-500 font-medium">Couche 1 (Fichier) :</div>
+              <div class="col-span-2 font-mono font-bold text-slate-900">A_Porte_Interieure_Simple.rfa</div>
+              <div class="text-slate-500 font-medium">Couche 2 (Types) :</div>
+              <div class="col-span-2 font-mono text-teal-800">0730x2040, 0830x2040, 0930x2040</div>
+              <div class="text-slate-500 font-medium">Catégorie Revit :</div>
+              <div class="col-span-2 text-slate-800">Portes (Doors)</div>
+              <div class="text-slate-500 font-medium">Sous-catégories :</div>
+              <div class="col-span-2 font-mono text-slate-700">Cadre, Panneau, Vitrage, Quincaillerie, BalancementElevation</div>
+              <div class="text-slate-500 font-medium">Paramètres Matériaux :</div>
+              <div class="col-span-2 font-mono text-slate-700">Cadre_mtrl, Panneau_mtrl (ex. Bois_Chene_VernisMat)</div>
+              <div class="text-slate-500 font-medium">Export IFC &amp; Uniclass :</div>
+              <div class="col-span-2 font-mono text-slate-800">IfcExportAs = IfcDoor | IfcExportType = DOOR | Pr_30_59_24</div>
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-stone-200 bg-stone-50 p-4 space-y-2.5">
+            <div class="flex items-center justify-between border-b border-stone-200 pb-2">
+              <span class="font-bold text-slate-900 text-sm">Exemple B • Niche murale 100 % en occurrence (Architecture)</span>
+              <span class="px-2 py-0.5 rounded bg-slate-800 text-white font-mono text-[11px]">Rôle A</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <div class="text-slate-500 font-medium">Couche 1 (Fichier) :</div>
+              <div class="col-span-2 font-mono font-bold text-slate-900">A_Niche_Murale_Rectangulaire.rfa</div>
+              <div class="text-slate-500 font-medium">Couche 2 (Type unique) :</div>
+              <div class="col-span-2 font-mono text-amber-800 font-bold">ParDefaut (toutes cotes en occurrence)</div>
+              <div class="text-slate-500 font-medium">Catégorie Revit :</div>
+              <div class="col-span-2 text-slate-800">Modèles génériques (Generic Models)</div>
+              <div class="text-slate-500 font-medium">Sous-catégories :</div>
+              <div class="col-span-2 font-mono text-slate-700">ContourCoupe, LignesCachees</div>
+              <div class="text-slate-500 font-medium">Paramètres Occurrence :</div>
+              <div class="col-span-2 font-mono text-slate-700">Largeur, Hauteur, Profondeur, Elevation_Bas</div>
+              <div class="text-slate-500 font-medium">Export IFC &amp; Uniclass :</div>
+              <div class="col-span-2 font-mono text-slate-800">IfcExportAs = IfcOpeningElement | IfcExportType = RECESS</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div class="lg:col-span-2 bg-white rounded-xl p-6 border border-stone-200 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Table des 8 Codes de Rôle / Discipline de l'Agence</h3>
+            <p class="text-xs text-slate-600">Adaptation agence de l'ISO 19650 (le code interne <strong>Z</strong> remplace le code international X).</p>
+          </div>
+          <input type="text" id="role-search" placeholder="Filtrer un lot..." class="text-xs bg-stone-50 border border-stone-300 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-teal-600">
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="border-b border-stone-200 text-xs uppercase text-slate-500 bg-stone-50">
+                <th class="py-2.5 px-3">Code</th>
+                <th class="py-2.5 px-3">Discipline / Lot</th>
+                <th class="py-2.5 px-3">Périmètre d'application Revit</th>
+              </tr>
+            </thead>
+            <tbody id="roles-table-body" class="divide-y divide-stone-100">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl p-6 border border-stone-200 shadow-sm space-y-4">
+        <h3 class="text-base font-bold text-slate-900">Règles Syntaxiques Non Négociables</h3>
+        <ul class="space-y-3 text-xs text-slate-700">
+          <li class="p-3 rounded-lg bg-stone-50 border border-stone-200">
+            <strong class="text-slate-900 block mb-0.5">🔤 Jeu de caractères strict</strong>
+            Uniquement lettres sans accent (<code>A-Z</code>, <code>a-z</code>), chiffres (<code>0-9</code>), <code>_</code> entre champs et <code>-</code> pour valeurs composées/négatives (<code>C30-37</code>, <code>Dec-0040</code>).
+          </li>
+          <li class="p-3 rounded-lg bg-stone-50 border border-stone-200">
+            <strong class="text-slate-900 block mb-0.5">📐 Dimensions sur 4 chiffres</strong>
+            Toujours en millimètres avec zéros initiaux (<code>0730</code> au lieu de <code>730</code> ou <code>0.73m</code>) sans unité (<code>mm</code>, <code>Deg</code>). Décimales avec <code>p</code> (<code>1p5D</code>, <code>Uw1p4</code>).
+          </li>
+          <li class="p-3 rounded-lg bg-stone-50 border border-stone-200">
+            <strong class="text-slate-900 block mb-0.5">🚫 Données contextuelles bannies</strong>
+            Interdiction d'inscrire un niveau (<code>RDC</code>, <code>R+1</code>), une version (<code>_v2</code>, <code>_FINAL</code>) ou un terme vague (<code>Standard</code>, <code>Copie de</code>, <code>1</code>, <code>-</code>).
+          </li>
+          <li class="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-950">
+            <strong class="block mb-0.5">💡 Mot-clé obligatoire : ParDefaut</strong>
+            À utiliser dès qu'une famille ne comporte qu'un seul type générique ou est pilotée 100 % en occurrence (ex. <code>A_NicheMurale_Rectangulaire</code>).
+          </li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 3: CATALOGUE REVIT & MATERIAUX -->
+  <section id="tab-catalog" class="tab-panel hidden space-y-6">
+    <div class="bg-white rounded-xl p-6 border border-stone-200 shadow-sm">
+      <h2 class="text-lg font-bold text-slate-900">Catalogue Étendu des Familles, Types &amp; Matériaux Validés</h2>
+      <p class="text-sm text-slate-600 mt-1 leading-relaxed">
+        Cette section regroupe l'intégralité des exemples validés dans les <strong>Sections III et IV du rapport</strong> pour les catégories Revit (chargeables et système), les matériaux du navigateur, les sous-catégories graphiques et les textures. Utilisez les filtres par discipline ou nature de famille, ainsi que la barre de recherche, pour retrouver instantanément la syntaxe de référence applicable à vos objets.
+      </p>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-6 items-center bg-stone-50 p-4 rounded-xl border border-stone-200">
+        <div class="lg:col-span-2 space-y-3">
+          <div class="flex flex-wrap gap-2" id="catalog-role-filters">
+            <button type="button" data-role="ALL" class="role-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-teal-700 text-white">Toutes disciplines</button>
+            <button type="button" data-role="A" class="role-filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-white text-slate-700 border border-stone-300 hover:bg-stone-100">A • Architecture</button>
+            <button type="button" data-role="S" class="role-filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-white text-slate-700 border border-stone-300 hover:bg-stone-100">S • Structure</button>
+            <button type="button" data-role="M" class="role-filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-white text-slate-700 border border-stone-300 hover:bg-stone-100">M • CVC</button>
+            <button type="button" data-role="P" class="role-filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-white text-slate-700 border border-stone-300 hover:bg-stone-100">P • Plomberie</button>
+            <button type="button" data-role="E" class="role-filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-white text-slate-700 border border-stone-300 hover:bg-stone-100">E • Électricité</button>
+            <button type="button" data-role="Z" class="role-filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-white text-slate-700 border border-stone-300 hover:bg-stone-100">Z • Annotations / Général</button>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-3">
+            <input type="text" id="catalog-search" placeholder="Rechercher une catégorie, famille (.rfa) ou type (ex: Porte, 0730, Coude, Platre)..." class="flex-1 bg-white border border-stone-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600">
+            <select id="catalog-nature-filter" class="bg-white border border-stone-300 rounded-lg px-3 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-600">
+              <option value="ALL">Toutes natures (Chargeable + Système)</option>
+              <option value="Chargeable">Familles Chargeables (.rfa)</option>
+              <option value="Système">Familles Système Revit</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex flex-col justify-center">
+          <div class="text-xs font-semibold text-center text-slate-600 mb-1">Couverture du Catalogue par Discipline</div>
+          <div class="chart-container" style="height: 200px; max-height: 220px;">
+            <canvas id="catalogChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-6 overflow-x-auto">
+        <div class="text-xs text-slate-500 mb-2" id="catalog-count">Affichage de 16 catégories</div>
+        <table class="w-full text-left border-collapse text-sm">
+          <thead>
+            <tr class="border-b border-stone-200 text-xs uppercase text-slate-500 bg-stone-50">
+              <th class="py-3 px-3">Catégorie Revit</th>
+              <th class="py-3 px-3">Rôle</th>
+              <th class="py-3 px-3">Couche 1 : Famille</th>
+              <th class="py-3 px-3">Couche 2 : Types Normalisés</th>
+            </tr>
+          </thead>
+          <tbody id="catalog-table-body" class="divide-y divide-stone-100">
+            <!-- Populated by JS -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="bg-white rounded-xl p-6 border border-stone-200 shadow-sm">
+        <h3 class="text-base font-bold text-slate-900">Matériaux du Navigateur Revit (Couche 3)</h3>
+        <p class="text-xs text-slate-600 mt-1 mb-4">
+          Structure <code>[FamilleMateriau]_[SousType-Essence]_[Finition-Couleur]</code>. Le code Uniclass 2015 (<code>Ma</code> / <code>Pr</code>) est placé dans l'onglet <em>Identité</em>, jamais dans le nom.
+        </p>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-stone-200 text-slate-500 bg-stone-50">
+                <th class="py-2 px-2.5">Famille</th>
+                <th class="py-2 px-2.5">Nom Conforme ✅</th>
+                <th class="py-2 px-2.5">À Éviter ❌</th>
+              </tr>
+            </thead>
+            <tbody id="materials-table-body" class="divide-y divide-stone-100">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl p-6 border border-stone-200 shadow-sm space-y-4">
+        <h3 class="text-base font-bold text-slate-900">Sous-catégories Graphiques, Miniatures &amp; Textures</h3>
+        <p class="text-xs text-slate-600">
+          Les sous-catégories utilisent le format <strong>PascalCase</strong> sans accent afin de piloter l'affichage via les gabarits de vue d'un seul clic.
+        </p>
+        <div class="space-y-2.5 text-xs">
+          <div class="p-3 rounded-lg bg-stone-50 border border-stone-200">
+            <span class="font-bold text-teal-800 block mb-1">🚪 Menuiseries :</span>
+            <code class="text-slate-800">Cadre, Panneau, Vitrage, Quincaillerie, BalancementElevation</code>
+          </div>
+          <div class="p-3 rounded-lg bg-stone-50 border border-stone-200">
+            <span class="font-bold text-teal-800 block mb-1">🔧 Réseaux &amp; MEP :</span>
+            <code class="text-slate-800">LigneAxe, Isolation, RevetementInterieur, Couvercle, Supports</code>
+          </div>
+          <div class="p-3 rounded-lg bg-stone-50 border border-stone-200">
+            <span class="font-bold text-teal-800 block mb-1">🏗️ Détails &amp; Structure :</span>
+            <code class="text-slate-800">ContourCoupe, LignesCachees, Hachures, ModeleAnalytique, Symbole2D</code>
+          </div>
+          <div class="p-3 rounded-lg bg-teal-50/60 border border-teal-200">
+            <span class="font-bold text-teal-900 block mb-1">🖼️ Miniatures &amp; Textures (Clauses 5.5 &amp; 5.6 NBS v2.2) :</span>
+            <div class="text-slate-700 space-y-1">
+              <div>• Miniature famille : <code>A_Porte_Interieure_Simple.png</code> (nom exact du <code>.rfa</code>)</div>
+              <div>• Textures : <code>Bois_Chene_VernisMat_Diffuse.jpg</code>, <code>_Bump.jpg</code>, <code>_Roughness.jpg</code></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 4: PARAMETRES, IFC & GABARIT (.RTE) -->
+  <section id="tab-parameters" class="tab-panel hidden space-y-6">
+    <div class="bg-white rounded-xl p-6 border border-stone-200 shadow-sm">
+      <h2 class="text-lg font-bold text-slate-900">Paramètres Partagés, Mapping IFC &amp; Arborescence du Gabarit (.rte)</h2>
+      <p class="text-sm text-slate-600 mt-1 leading-relaxed">
+        Cette section détaille les exigences OpenBIM (IFC4 / ISO 16739), le suffixe obligatoire <code>_mtrl</code> pour l'audit automatisé des matériaux, la table de correspondance <code>IfcExportAs</code> / <code>IfcExportType</code> et la convention courte de nommage des vues du gabarit <code>.rte</code> issue de votre <strong>Annexe Technique</strong>.
+      </p>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-6">
+        <div class="lg:col-span-2 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-base font-bold text-slate-900">Registre des Paramètres Partagés &amp; Natifs</h3>
+            <div class="flex gap-1.5 text-xs">
+              <button type="button" data-pgroup="ALL" class="param-filter-btn px-2.5 py-1 rounded bg-teal-700 text-white font-medium">Tous (13)</button>
+              <button type="button" data-pgroup="IFC" class="param-filter-btn px-2.5 py-1 rounded bg-stone-100 text-slate-700 hover:bg-stone-200">IFC Natif</button>
+              <button type="button" data-pgroup="Uniclass" class="param-filter-btn px-2.5 py-1 rounded bg-stone-100 text-slate-700 hover:bg-stone-200">Uniclass 2015</button>
+              <button type="button" data-pgroup="Perf" class="param-filter-btn px-2.5 py-1 rounded bg-stone-100 text-slate-700 hover:bg-stone-200">Performance / RE2020</button>
+              <button type="button" data-pgroup="COBie" class="param-filter-btn px-2.5 py-1 rounded bg-stone-100 text-slate-700 hover:bg-stone-200">COBie / DOE</button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="border-b border-stone-200 text-slate-500 bg-stone-50 uppercase">
+                  <th class="py-2.5 px-3">Paramètre</th>
+                  <th class="py-2.5 px-3">Type / Source</th>
+                  <th class="py-2.5 px-3">Exemple</th>
+                  <th class="py-2.5 px-3">Rôle &amp; Exploitation</th>
+                </tr>
+              </thead>
+              <tbody id="params-table-body" class="divide-y divide-stone-100">
+                <!-- Populated by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="bg-stone-50 rounded-xl p-5 border border-stone-200 flex flex-col justify-between space-y-4">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Structure des Métadonnées</h3>
+            <p class="text-xs text-slate-600 mt-1">Répartition des paramètres standards du référentiel par usage métier.</p>
+          </div>
+          <div class="chart-container" style="height: 240px; max-height: 260px;">
+            <canvas id="paramsChart"></canvas>
+          </div>
+          <div class="p-3 rounded-lg bg-white border border-stone-200 text-xs text-slate-700 space-y-1">
+            <div class="font-bold text-teal-800">Règle d'audit matériaux (_mtrl) :</div>
+            <p>Tout paramètre de type Matériau doit se terminer par <code>_mtrl</code> (ex. <code>Panneau_mtrl</code>, <code>Cadre_mtrl</code>) afin de détecter automatiquement les matériaux restés sur <code>&lt;Par catégorie&gt;</code> via Dynamo / pyRevit.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="bg-white rounded-xl p-6 border border-stone-200 shadow-sm">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-2">
+        <h3 class="text-base font-bold text-slate-900">Arborescence et Nommage Court des Vues dans le Gabarit (.rte)</h3>
+        <span class="text-xs font-mono bg-teal-50 text-teal-800 border border-teal-200 px-2.5 py-1 rounded font-semibold">Formule : [Rôle]_[RepèreCourt]</span>
+      </div>
+      <p class="text-xs text-slate-600 mb-4">
+        Comme Revit affiche déjà le type de vue devant le nom (<em>Plan d'étage :</em>, <em>Élévation :</em>, <em>Coupe :</em>), les vues adoptent une syntaxe courte classée dans 3 dossiers d'usage (remplaçant le dossier <code>???</code> et purgeant les vues nominatives d'utilisateurs).
+      </p>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5 text-xs">
+        <div class="p-3.5 rounded-lg bg-teal-50/50 border border-teal-200">
+          <span class="font-bold text-teal-900 block">01_RENDU (R)</span>
+          <span class="text-slate-700">Vues nettoyées destinées aux feuilles et livrables officiels.</span>
+        </div>
+        <div class="p-3.5 rounded-lg bg-stone-50 border border-stone-200">
+          <span class="font-bold text-slate-900 block">02_TRAVAIL (T)</span>
+          <span class="text-slate-600">Remplace <code>???</code> pour les vues de modélisation et coupes de référence.</span>
+        </div>
+        <div class="p-3.5 rounded-lg bg-stone-50 border border-stone-200">
+          <span class="font-bold text-slate-900 block">03_COORDINATION</span>
+          <span class="text-slate-600">Vues 3D de synthèse, contrôle maquette et export OpenBIM / IFC.</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+        <div class="p-3 rounded-lg border border-stone-200 bg-white">
+          <div class="font-bold text-teal-800 mb-1.5">01_RENDU (R) — Plans &amp; Façades</div>
+          <ul class="space-y-1 font-mono text-slate-700">
+            <li>A_Masse</li>
+            <li>A_N0, A_N1, A_Toiture</li>
+            <li>A_Est, A_Nord, A_Ouest, A_Sud</li>
+            <li>A_3D</li>
+          </ul>
+        </div>
+        <div class="p-3 rounded-lg border border-stone-200 bg-white">
+          <div class="font-bold text-teal-800 mb-1.5">02_TRAVAIL (T) &amp; 03_COORD.</div>
+          <ul class="space-y-1 font-mono text-slate-700">
+            <li>A_N0_Travail</li>
+            <li>A_Coupe_AA, A_Coupe_Ref01</li>
+            <li>Z_Coupe_01</li>
+            <li>Z_3D_Coordination</li>
+          </ul>
+        </div>
+        <div class="p-3 rounded-lg border border-stone-200 bg-white">
+          <div class="font-bold text-teal-800 mb-1.5">Nomenclatures &amp; Légendes</div>
+          <ul class="space-y-1 font-mono text-slate-700">
+            <li>A_Nom_Portes</li>
+            <li>A_Nom_Fenetres</li>
+            <li>A_Leg_Menuiseries</li>
+            <li>Z_Ctrl_IFC</li>
+          </ul>
+        </div>
+        <div class="p-3 rounded-lg border border-stone-200 bg-white">
+          <div class="font-bold text-teal-800 mb-1.5">Feuilles &amp; Cartouches</div>
+          <ul class="space-y-1 font-mono text-slate-700">
+            <li>A-101_Plan_RDC</li>
+            <li>A-201_Coupes_Facades</li>
+            <li>Z_Cartouche_A1_Agence</li>
+            <li>Z_Cartouche_A3_Agence</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 5: CHECKLIST GATEKEEPER & GOUVERNANCE -->
+  <section id="tab-gatekeeper" class="tab-panel hidden space-y-6">
+    <div class="bg-white rounded-xl p-6 border border-stone-200 shadow-sm">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Checklist de Contrôle Qualité &amp; Audit Automatisé</h2>
+          <p class="text-sm text-slate-600 mt-1 leading-relaxed">
+            Grille de vérification opérationnelle alignée sur votre <strong>Charte V3</strong> et votre <strong>Annexe Technique</strong>. Cochez chacun des 7 points de contrôle avant de publier une famille <code>.rfa</code> ou de valider le gabarit <code>.rte</code>.
+          </p>
+        </div>
+        <div class="shrink-0 bg-stone-50 border border-stone-200 rounded-xl p-3.5 min-w-[210px]">
+          <div class="flex items-center justify-between text-xs font-bold text-slate-700 mb-1.5">
+            <span>Score de validation</span>
+            <span id="gatekeeper-score" class="text-teal-700">0 / 7 (0%)</span>
+          </div>
+          <div class="w-full bg-stone-200 rounded-full h-2.5 overflow-hidden">
+            <div id="gatekeeper-bar" class="bg-teal-700 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+          <button type="button" id="reset-gatekeeper-btn" class="mt-2 text-xs text-slate-500 hover:text-slate-800 underline">
+            Réinitialiser les contrôles
+          </button>
+        </div>
+      </div>
+
+      <div id="gatekeeper-list" class="grid grid-cols-1 md:grid-cols-2 gap-3.5 mt-6">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white rounded-xl p-5 border border-stone-200 shadow-sm">
+        <div class="text-xl mb-2">🧹</div>
+        <h3 class="font-bold text-sm text-slate-900">Gabarit .rte Épuré</h3>
+        <p class="text-xs text-slate-600 mt-1">Zéro vue non classée (<code>???</code>), zéro vue nominative utilisateur (<code>{3D - nom}</code>), vues sous <code>01_RENDU</code> / <code>02_TRAVAIL</code>.</p>
+      </div>
+      <div class="bg-white rounded-xl p-5 border border-stone-200 shadow-sm">
+        <div class="text-xl mb-2">🌐</div>
+        <h3 class="font-bold text-sm text-slate-900">OpenBIM IFC4 Natif</h3>
+        <p class="text-xs text-slate-600 mt-1">Paramètres natifs <code>IfcExportAs</code> et <code>IfcExportType</code> renseignés dans chaque famille 3D (jamais recréés en doublon).</p>
+      </div>
+      <div class="bg-white rounded-xl p-5 border border-stone-200 shadow-sm">
+        <div class="text-xl mb-2">🤖</div>
+        <h3 class="font-bold text-sm text-slate-900">Audit Dynamo / pyRevit</h3>
+        <p class="text-xs text-slate-600 mt-1">Contrôle Regex automatique des familles, types, suffixes matériaux <code>_mtrl</code> et propreté des vues.</p>
+      </div>
+      <div class="bg-white rounded-xl p-5 border border-stone-200 shadow-sm">
+        <div class="text-xl mb-2">🗂️</div>
+        <h3 class="font-bold text-sm text-slate-900">Arborescence Serveur Miroir</h3>
+        <p class="text-xs text-slate-600 mt-1">Dossiers <code>00_Gabarits_et_Chartes</code> à <code>08_Z_General_Synthese</code> alignés sur les 8 codes disciplines.</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="bg-white border-t border-stone-200 mt-12 py-5 text-xs text-slate-500">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row justify-between items-center gap-2">
+    <div>Référentiel BIM Revit (V3 + Annexe Technique) — ISO 19650 • NF EN ISO 22014:2024 • NBS BIM Object Standard v2.2 • Uniclass 2015</div>
+    <div>Codes disciplines : <code class="text-slate-700 font-semibold">A • S • M • P • E • F • L • Z</code></div>
+  </div>
+</footer>
+
+<script>
+const ROLES_DATA = [
+  { code: 'A', name: 'Architecture', scope: 'Murs, murs-rideaux, portes, fenêtres, plafonds, sols, toitures, escaliers, garde-corps, profils, niches, détails 2D.' },
+  { code: 'S', name: 'Structure', scope: 'Poteaux porteurs, poutres/ossatures, voiles porteurs, fondations, dalles structurelles.' },
+  { code: 'M', name: 'Mécanique / CVC', scope: 'Équipements CVC, gaines, canalisations et raccords communs aux fluides.' },
+  { code: 'P', name: 'Plomberie / Sanitaire', scope: 'Appareils sanitaires (lavabos, WC, éviers) et équipements spécifiques plomberie.' },
+  { code: 'E', name: 'Électricité', scope: 'Chemins de câbles, conduits, câbles, raccords électriques, luminaires, appareillages.' },
+  { code: 'F', name: 'Sécurité Incendie', scope: 'Sprinklers, RIA, détection incendie, désenfumage.' },
+  { code: 'L', name: 'Paysage', scope: 'Aménagements extérieurs, plantations, mobilier urbain.' },
+  { code: 'Z', name: 'Général / Synthèse', scope: 'Annotations 2D, étiquettes, cartouches, quadrillages/niveaux, gabarits de synthèse, contrôles IFC.' }
+];
+
+const LAYER_DETAILS = {
+  1: {
+    title: 'Couche 1 — Nom de la Famille (.rfa / Arborescence)',
+    formula: '[Rôle]_[Type]_[Sous-type]_[Différenciateur]',
+    rules: [
+      'Structure à 3 ou 4 champs séparés par un trait de soulignement (_).',
+      'Le 4e champ [Différenciateur] est omis si les dimensions ou matériaux sont portés par les types (Couche 2).',
+      'Pour les familles système Revit non renommables (murs, sols, plafonds, murs-rideaux), la nomenclature s\'applique exclusivement sur la Couche 2.',
+      'Interdiction d\'utiliser le préfixe générique Revit M_ (Métrique) à la place du code discipline (A_, S_, M_...).'
+    ],
+    examples: [
+      { label: 'Chargeable 4 champs', code: 'A_Porte_Interieure_Simple' },
+      { label: 'Chargeable 3 champs', code: 'M_Coude_AcierNoir' },
+      { label: 'Chargeable 100 % occurrence', code: 'A_NicheMurale_Rectangulaire' }
+    ]
+  },
+  2: {
+    title: 'Couche 2 — Nom du Type (Déclinaisons internes)',
+    formula: '[Taille]_[Materiau/Finition]_[Performance]_[Option]',
+    rules: [
+      'Non-redondance : ne jamais répéter le nom de la famille dans le nom du type (ex. Acier et non Coude Acier).',
+      'Menuiseries / Ouvertures : LargeurxHauteur sur 4 chiffres en mm (ex. 0830x2040).',
+      'Objets 3D / Mobilier : LargeurxProfondeurxHauteur (ex. 0800x0500x0850).',
+      'Parois / Plafonds composés : EpaisseurTotale en tête suivie du matériau et de l\'option (ex. 0020_Platre_0600x1200).',
+      'Type unique générique ou piloté 100 % en occurrence : utiliser obligatoirement le mot-clé ParDefaut.'
+    ],
+    examples: [
+      { label: 'Menuiserie standard', code: '0830x2040' },
+      { label: 'Plafond composé', code: '0020_Platre_Lisse' },
+      { label: 'Type unique / Occurrence', code: 'ParDefaut' }
+    ]
+  },
+  3: {
+    title: 'Couche 3 — Catégorie, Sous-catégories, Matériaux & Métadonnées',
+    formula: '[FamilleMateriau]_[SousType-Essence]_[Finition-Couleur]',
+    rules: [
+      'Catégorie Revit : détermine le comportement en nomenclature et l\'export IFC (IfcExportAs / IfcExportType).',
+      'Sous-catégories graphiques : rédigées en PascalCase sans accent ni espace (Cadre, Panneau, Vitrage, LigneAxe).',
+      'Classification Uniclass 2015 (Pr_, Ss_, Ma_) : renseignée exclusivement en paramètre partagé ou Note d\'identification, jamais dans le nom.',
+      'Paramètres de matériaux : tous suffixés obligatoirement par _mtrl (ex. Panneau_mtrl).'
+    ],
+    examples: [
+      { label: 'Matériau Béton', code: 'Beton_Arme_C30-37' },
+      { label: 'Matériau Métal', code: 'Metal_AcierInoxydable_Brosse' },
+      { label: 'Paramètre Matériau', code: 'Panneau_mtrl' }
+    ]
+  }
+};
+
+const CATALOG_DATA = [
+  { category: 'Portes', nature: 'Chargeable', role: 'A', families: 'A_Porte_Interieure_Simple, A_Porte_Interieure_Double, A_Porte_Ouverture_Rectangulaire', types: '0730x2040, 0830x2040, 1460x2040, 0770x1930' },
+  { category: 'Fenêtres', nature: 'Chargeable', role: 'A', families: 'A_Fenetre_OscilloBattante_1Vantail, A_Fenetre_Coulissante_2Vantaux, A_Chassis_Fixe', types: '0600x1200_Alu, 1800x2150_Alu, 1200x1200_PVC' },
+  { category: 'Murs', nature: 'Système', role: 'A', families: 'Mur de base, Mur empilé', types: '0200_Generique, 0200_Beton_Voile, 0340_Facade_Brique_Isolant' },
+  { category: 'Murs-rideaux & Panneaux', nature: 'Système', role: 'A', families: 'Mur-rideau, Panneau plein, Panneau système', types: 'Int_1000x2000_Vitre, Ext_Vitre, 0100_Metal_PeintureIvoire_Dec0125' },
+  { category: 'Meneaux', nature: 'Système', role: 'A', families: 'Meneau rectangulaire, Meneau d\'angle en L', types: '0050x0150_Aluminium5005, 0150x0100x0100_Aluminium5005_Dec0020' },
+  { category: 'Sols & Toitures', nature: 'Système', role: 'A', families: 'Sol, Toiture de base', types: '0250_BetonArme_Dalle, 0065_Chape_Carrelage, 0380_ToitureTerrasse_Etanch_Isol' },
+  { category: 'Plafonds', nature: 'Système', role: 'A', families: 'Plafond composé, Plafond de base', types: '0020_Platre_Lisse, 0020_Platre_0600x1200, 0600x1200_Platre' },
+  { category: 'Escaliers & Garde-corps', nature: 'Système', role: 'A', families: 'Escalier assemblé, Escalier coulé, Garde-corps', types: 'Beton_170x280, H1000_Barreaudage_Acier, H1000_Vitrage_Inox' },
+  { category: 'Poteaux & Ossatures', nature: 'Chargeable', role: 'S', families: 'S_Poteau_Beton_Rectangulaire, S_Poutre_Acier_IPE', types: '0300x0450, 0450x0600, 0600x0750, IPE0200, IPE0300' },
+  { category: 'Fondations', nature: 'Système', role: 'S', families: 'Radier, Semelle filante, S_SemelleIsolee_Beton_Rectangulaire', types: '0300_Beton, 0600x0500_Soubassement, 1200x1200x0400' },
+  { category: 'Profils & Détails 2D', nature: 'Chargeable', role: 'A', families: 'A_Profil_MainCourante_Circulaire, A_ElementDetail_ParementBrique', types: 'R0015, D0030, 0065x0015, HachuresTerrain_Plan, OpaqueNoir' },
+  { category: 'Modèles génériques', nature: 'Chargeable', role: 'A', families: 'A_NicheMurale_Rectangulaire', types: 'ParDefaut (paramètres pilotés 100 % en occurrence)' },
+  { category: 'Appareils sanitaires', nature: 'Chargeable', role: 'P', families: 'P_Lavabo_CarreMural, P_Lavabo_MeubleVasque_Rond, P_WC_Suspendu', types: '0500x0500_CeramiqueBlanche, 0800x0500x0850_FinitionBois, ParDefaut' },
+  { category: 'Gaines, Canalisations & Raccords', nature: 'Chargeable', role: 'M', families: 'M_Coude_AcierNoir, M_Reduction_PEHD, Canalisation', types: '1p5D, 2D, 3D, 5D, Concentrique, Geberit_PEHD' },
+  { category: 'Électricité & Luminaires', nature: 'Chargeable', role: 'E', families: 'E_CheminCables_Coude_Droit, E_Luminaire_Encastre_LED', types: 'ParDefaut, A0090, 0600x0600_4000K, 1200x0300_3000K' },
+  { category: 'Annotations, Étiquettes & Cartouches', nature: 'Chargeable', role: 'Z', families: 'Z_Etiquette_Porte, Z_Etiquette_Piece, Z_Cartouche_Agence', types: 'Numero_LargeurHauteur, Nom_Surface, A1_Horizontal, A3_Horizontal' }
+];
+
+const MATERIALS_DATA = [
+  { family: 'Métal', ok: 'Metal_AcierInoxydable_Brosse, Metal_Acier_PeintureIvoire', bad: 'Acier inoxydable, brossé (1)' },
+  { family: 'Béton', ok: 'Beton_Arme_C30-37, Beton_Prefabrique_Lisse', bad: 'Béton armé C30/37' },
+  { family: 'Bois', ok: 'Bois_Chene_VernisMat, Bois_Stratifie_Blanc', bad: 'Chêne - Vernis mat (copie)' },
+  { family: 'Plâtre / Enduit', ok: 'Platre_Lisse, Platre_Plaque_BA13', bad: 'Plaque de plâtre BA13' },
+  { family: 'Verre', ok: 'Verre_Clair_DoubleVitrage, Verre_Depoli_Acide', bad: 'Verre dépoli à l\'acide' }
+];
+
+const PARAMS_DATA = [
+  { name: 'IfcExportAs', group: 'IFC', source: 'Natif Revit (Texte)', example: 'IfcDoor / IfcOpeningElement', role: 'Classe d\'exportation IFC exacte (ISO 16739) indépendante de la langue de Revit.' },
+  { name: 'IfcExportType', group: 'IFC', source: 'Natif Revit (Texte)', example: 'DOOR / CEILING', role: 'Type prédéfini IFC4 (PredefinedType).' },
+  { name: 'Classification_Uniclass_Pr', group: 'Uniclass', source: 'Partagé (Texte)', example: 'Pr_30_59_24', role: 'Code produit Uniclass 2015 (liaison CCTP, chiffrage, bilan carbone).' },
+  { name: 'Classification_Uniclass_Ss', group: 'Uniclass', source: 'Partagé (Texte)', example: 'Ss_25_10_30', role: 'Code système Uniclass 2015 (parois, réseaux, systèmes constructifs).' },
+  { name: 'Fire_Rating', group: 'Perf', source: 'Partagé (Texte)', example: 'EI30 / EI60 / FD30', role: 'Résistance au feu pour nomenclatures et contrôles sécurité incendie.' },
+  { name: 'Acoustic_Rating_dB', group: 'Perf', source: 'Partagé (Nombre)', example: '38', role: 'Indice d\'affaiblissement acoustique Rw (valeur numérique pure).' },
+  { name: 'Thermal_Transmittance_Uw', group: 'Perf', source: 'Partagé (Nombre)', example: '1.3', role: 'Coefficient de transmission thermique (menuiseries / parois).' },
+  { name: 'Embodied_Carbon_kgCO2e', group: 'Perf', source: 'Partagé (Nombre)', example: '42.5', role: 'Impact carbone (données FDES / RE2020).' },
+  { name: 'Finish', group: 'COBie', source: 'Partagé (Texte)', example: 'FIN-A', role: 'Code de finition renvoyant au carnet de finitions du projet.' },
+  { name: 'Manufacturer', group: 'COBie', source: 'Partagé (Texte)', example: 'Geberit / Generique', role: 'Fabricant (exigence COBie / DOE).' },
+  { name: 'Model_Number', group: 'COBie', source: 'Partagé (Texte)', example: 'REF-2045', role: 'Référence commerciale fabricant (exigence COBie / DOE).' },
+  { name: 'Warranty_Duration', group: 'COBie', source: 'Partagé (Nombre)', example: '10', role: 'Durée de garantie en années (exigence COBie / GMAO).' },
+  { name: 'Asset_Identifier', group: 'COBie', source: 'Partagé (Texte)', example: 'CTA-01', role: 'Identifiant unique d\'équipement pour l\'exploitation / GMAO.' }
+];
+
+const GATEKEEPER_ITEMS = [
+  { id: 'gk1', title: '1. Code de Rôle ISO 19650 (8 codes agence)', desc: 'La première lettre correspond exactement à la table des disciplines retenues (A, S, M, P, E, F, L, Z).' },
+  { id: 'gk2', title: '2. Propreté syntaxique & Longueur ≤ 75 car.', desc: 'Zéro espace, accent, caractère spécial, unité (mm, Deg), et longueur inférieure ou égale à 75 caractères.' },
+  { id: 'gk3', title: '3. Formatage des cotes (4 chiffres + p)', desc: 'Dimensions en millimètres sur 4 chiffres avec zéros initiaux (0800), virgules remplacées par p (1p5D) et PascalCase.' },
+  { id: 'gk4', title: '4. Absence de redondance & ParDefaut', desc: 'Le type ne répète pas le nom de la famille, utilise ParDefaut si unique/100 % occurrence, et ne duplique pas un paramètre existant.' },
+  { id: 'gk5', title: '5. Suffixe _mtrl & Sous-catégories', desc: 'Chaque paramètre de type Matériau se termine par _mtrl (jamais sur <Par catégorie>) et les sous-catégories sont en PascalCase.' },
+  { id: 'gk6', title: '6. Catégorie, Export IFC & Uniclass 2015', desc: 'Bonne catégorie Revit, paramètres natifs IfcExportAs / IfcExportType renseignés, et codes Uniclass (Pr_..., Ss_..., Ma_...) en paramètres.' },
+  { id: 'gk7', title: '7. Propreté de l\'arborescence (.rte)', desc: 'Vues nommées selon la formule courte [Rôle]_[RepèreCourt] sous 01_RENDU / 02_TRAVAIL / 03_COORDINATION, zéro vue dans ???.' }
+];
+
+// --- NAVIGATION ---
+document.querySelectorAll('.nav-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const target = btn.dataset.tab;
+    document.querySelectorAll('.nav-btn').forEach(b => {
+      b.classList.remove('tab-active');
+      b.classList.add('tab-inactive');
+    });
+    btn.classList.remove('tab-inactive');
+    btn.classList.add('tab-active');
+
+    document.querySelectorAll('.tab-panel').forEach(panel => {
+      panel.classList.add('hidden');
+    });
+    document.getElementById('tab-' + target).classList.remove('hidden');
+  });
+});
+
+// --- BUILDER & VALIDATOR ---
+const builderLayerSelect = document.getElementById('builder-layer');
+const builderFieldsDiv = document.getElementById('builder-fields');
+const builderOutput = document.getElementById('builder-output');
+
+function sanitizeSegment(str) {
+  if (!str) return '';
+  return str
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9-]/g, '');
+}
+
+function renderBuilderFields() {
+  const mode = builderLayerSelect.value;
+  if (mode === 'couche1') {
+    builderFieldsDiv.innerHTML = `
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">1. Rôle / Discipline</label>
+        <select id="b-role" class="b-input w-full bg-white border border-stone-300 rounded-lg px-2.5 py-1.5 text-xs">
+          ${ROLES_DATA.map(r => `<option value="${r.code}">${r.code} - ${r.name}</option>`).join('')}
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">2. Type (PascalCase)</label>
+        <input type="text" id="b-type" value="Porte" class="b-input w-full bg-white border border-stone-300 rounded-lg px-2.5 py-1.5 text-xs">
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">3. Sous-type (PascalCase)</label>
+        <input type="text" id="b-subtype" value="Interieure" class="b-input w-full bg-white border border-stone-300 rounded-lg px-2.5 py-1.5 text-xs">
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">4. Différenciateur (Optionnel)</label>
+        <input type="text" id="b-diff" value="Simple" placeholder="Laisser vide si omis" class="b-input w-full bg-white border border-stone-300 rounded-lg px-2.5 py-1.5 text-xs">
+      </div>
+    `;
+  } else if (mode === 'couche2') {
+    builderFieldsDiv.innerHTML = `
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">1. Taille (4 chiffres mm)</label>
+        <input type="text" id="b-size" value="0830x2040" placeholder="Ex: 0830x2040 ou ParDefaut" class="b-input w-full bg-white border border-stone-300 rounded-lg px-2.5 py-1.5 text-xs">
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">2. Matériau / Finition</label>
+        <input type="text" id="b-mat" value="Bois" placeholder="Optionnel" class="b-input w-full bg-white border border-stone-300 rounded-lg px-2.5 py-1.5 text-xs">
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">3. Performance</label>
+        <input type="text" id="b-perf" value="" placeholder="Ex: EI30, 1p5D" class="b-input w-full bg-white border border-stone-300 rounded-lg px-2.5 py-1.5 text-xs">
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">4. Option</label>
+        <input type="text" id="b-opt" value="" placeholder="Ex: Dec0040, Concentrique" class="b-input w-full bg-white border border-stone-300 rounded-lg px-2.5 py-1.5 text-xs">
+      </div>
+    `;
+  } else if (mode === 'couche3') {
+    builderFieldsDiv.innerHTML = `
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">1. Famille Matériau</label>
+        <select id="b-mfamily" class="b-input w-full bg-white border border-stone-300 rounded-lg px-2.5 py-1.5 text-xs">
+          <option value="Beton">Beton</option>
+          <option value="Metal">Metal</option>
+          <option value="Bois">Bois</option>
+          <option value="Platre">Platre</option>
+          <option value="Verre">Verre</option>
+          <option value="Isolant">Isolant</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">2. Sous-type / Essence</label>
+        <input type="text" id="b-msub" value="Arme" class="b-input w-full bg-white border border-stone-300 rounded-lg px-2.5 py-1.5 text-xs">
+      </div>
+      <div class="sm:col-span-2">
+        <label class="block text-xs font-medium text-slate-600 mb-1">3. Finition / Classe / Couleur</label>
+        <input type="text" id="b-mfin" value="C30-37" class="b-input w-full bg-white border border-stone-300 rounded-lg px-2.5 py-1.5 text-xs">
+      </div>
+    `;
+  } else {
+    builderFieldsDiv.innerHTML = `
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">1. Discipline</label>
+        <select id="b-vrole" class="b-input w-full bg-white border border-stone-300 rounded-lg px-2.5 py-1.5 text-xs">
+          ${ROLES_DATA.map(r => `<option value="${r.code}">${r.code} - ${r.name}</option>`).join('')}
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">2. Préfixe Objet (Optionnel)</label>
+        <select id="b-vprefix" class="b-input w-full bg-white border border-stone-300 rounded-lg px-2.5 py-1.5 text-xs">
+          <option value="">(Vue directe : Plan / Coupe / 3D)</option>
+          <option value="Nom">Nom (Nomenclature)</option>
+          <option value="Leg">Leg (Légende)</option>
+          <option value="Ctrl">Ctrl (Contrôle / Audit)</option>
+          <option value="Gab">Gab (Gabarit de vue)</option>
+        </select>
+      </div>
+      <div class="sm:col-span-2">
+        <label class="block text-xs font-medium text-slate-600 mb-1">3. Repère Court (ex. N0, Nord, Coupe_AA, 3D, Portes)</label>
+        <input type="text" id="b-vrepere" value="N0" placeholder="Ex: N0, Nord, Coupe_AA, 3D_Coordination" class="b-input w-full bg-white border border-stone-300 rounded-lg px-2.5 py-1.5 text-xs">
+      </div>
+    `;
+  }
+
+  document.querySelectorAll('.b-input').forEach(el => {
+    el.addEventListener('input', updateBuilderOutput);
+  });
+  updateBuilderOutput();
+}
+
+function updateBuilderOutput() {
+  const mode = builderLayerSelect.value;
+  let parts = [];
+  if (mode === 'couche1') {
+    parts = [
+      document.getElementById('b-role').value,
+      sanitizeSegment(document.getElementById('b-type').value),
+      sanitizeSegment(document.getElementById('b-subtype').value),
+      sanitizeSegment(document.getElementById('b-diff').value)
+    ];
+  } else if (mode === 'couche2') {
+    parts = [
+      sanitizeSegment(document.getElementById('b-size').value),
+      sanitizeSegment(document.getElementById('b-mat').value),
+      sanitizeSegment(document.getElementById('b-perf').value),
+      sanitizeSegment(document.getElementById('b-opt').value)
+    ];
+  } else if (mode === 'couche3') {
+    parts = [
+      sanitizeSegment(document.getElementById('b-mfamily').value),
+      sanitizeSegment(document.getElementById('b-msub').value),
+      sanitizeSegment(document.getElementById('b-mfin').value)
+    ];
+  } else {
+    parts = [
+      document.getElementById('b-vrole').value,
+      document.getElementById('b-vprefix').value,
+      sanitizeSegment(document.getElementById('b-vrepere').value)
+    ];
+  }
+  const result = parts.filter(Boolean).join('_');
+  builderOutput.textContent = result || '—';
+}
+
+builderLayerSelect.addEventListener('change', renderBuilderFields);
+
+document.getElementById('copy-generated-btn').addEventListener('click', () => {
+  const text = builderOutput.textContent;
+  const temp = document.createElement('textarea');
+  temp.value = text;
+  document.body.appendChild(temp);
+  temp.select();
+  document.execCommand('copy');
+  document.body.removeChild(temp);
+  const fb = document.getElementById('copy-feedback');
+  fb.textContent = '✓ Copié dans le presse-papiers : ' + text;
+  setTimeout(() => { fb.textContent = ''; }, 2500);
+});
+
+// --- LIVE AUDITOR ---
+const auditInput = document.getElementById('audit-input');
+const auditCharCount = document.getElementById('audit-char-count');
+const auditResults = document.getElementById('audit-results');
+
+function runAudit() {
+  const val = auditInput.value.trim();
+  auditCharCount.textContent = `${val.length} / 75 car.`;
+  auditCharCount.className = val.length > 75
+    ? 'text-xs font-mono px-2 py-0.5 rounded bg-red-100 text-red-800 font-bold'
+    : 'text-xs font-mono px-2 py-0.5 rounded bg-stone-200 text-slate-700';
+
+  if (!val) {
+    auditResults.innerHTML = '<div class="text-xs text-slate-500 italic">Saisissez un identifiant ci-dessus pour lancer le diagnostic.</div>';
+    return;
+  }
+
+  const errors = [];
+  if (val.length > 75) {
+    errors.push(`Longueur excessive (${val.length} caractères) : plafond NBS v2.2 fixé à 75 caractères max.`);
+  }
+  if (/\s/.test(val)) {
+    errors.push('Espaces détectés : remplacez les espaces par le format PascalCase ou un tiret bas (_).');
+  }
+  if (/[\u00C0-\u017F]/.test(val)) {
+    errors.push('Accents détectés : supprimez tous les caractères accentués (é, è, à, ç...).');
+  }
+  if (/\./.test(val)) {
+    errors.push('Point décimal (.) détecté : remplacez le point par la lettre "p" (ex. 1p5D au lieu de 1.5D).');
+  }
+  if (/[^a-zA-Z0-9_-]/.test(val)) {
+    errors.push('Caractères spéciaux interdits détectés (( ), /, &, *, =...).');
+  }
+  if (/(mm|cm|Deg)$/i.test(val) || /\d+(mm|cm|m|Deg)(_|$)/i.test(val)) {
+    errors.push('Unité détectée (mm, cm, m, Deg) : les dimensions s\'écrivent sans unité sur 4 chiffres (ex. 0800).');
+  }
+  if (/(^|_)(Standard|Copie|FINAL|v\d+|RDC|R\+\d+)(_|$)/i.test(val) && !/^[ASMPEFLZ]_(01|02|03)_/.test(val)) {
+    errors.push('Terme vague ou contextuel interdit (Standard, Copie, FINAL, RDC) : utilisez ParDefaut si type unique.');
+  }
+
+  if (errors.length === 0) {
+    auditResults.innerHTML = `
+      <div class="p-3 rounded-lg bg-teal-50 border border-teal-300 text-teal-900 text-xs flex items-start gap-2">
+        <span class="text-base leading-none">✅</span>
+        <div>
+          <strong class="block">Identifiant 100 % Conforme au Référentiel V4</strong>
+          <span>Syntaxe valide : aucun espace, aucun accent, caractères autorisés et longueur ≤ 75 caractères.</span>
+        </div>
+      </div>
+    `;
+  } else {
+    auditResults.innerHTML = errors.map(err => `
+      <div class="p-2.5 rounded-lg bg-amber-50 border border-amber-300 text-amber-950 text-xs flex items-start gap-2">
+        <span class="text-sm leading-none">❌</span>
+        <span>${err}</span>
+      </div>
+    `).join('');
+  }
+}
+
+auditInput.addEventListener('input', runAudit);
+document.querySelectorAll('.sample-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    auditInput.value = btn.dataset.sample;
+    runAudit();
+  });
+});
+
+// --- LAYER CARDS & ROLES TABLE ---
+function renderLayerDetail(layerId) {
+  const data = LAYER_DETAILS[layerId];
+  const panel = document.getElementById('layer-detail-panel');
+  panel.innerHTML = `
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-stone-200">
+      <h4 class="font-bold text-slate-900 text-sm">${data.title}</h4>
+      <code class="text-xs bg-white px-2.5 py-1 rounded border border-stone-300 text-teal-800 font-semibold">${data.formula}</code>
+    </div>
+    <ul class="mt-3 space-y-1.5 text-xs text-slate-700 list-disc pl-4">
+      ${data.rules.map(r => `<li>${r}</li>`).join('')}
+    </ul>
+    <div class="mt-4 flex flex-wrap gap-2">
+      ${data.examples.map(ex => `
+        <div class="bg-white border border-stone-200 rounded-lg px-3 py-1.5 text-xs">
+          <span class="text-slate-500">${ex.label} :</span>
+          <code class="font-bold text-slate-900 ml-1">${ex.code}</code>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+document.querySelectorAll('.layer-card').forEach(card => {
+  card.addEventListener('click', () => {
+    document.querySelectorAll('.layer-card').forEach(c => {
+      c.classList.remove('border-2', 'border-teal-600', 'bg-teal-50/40');
+      c.classList.add('border', 'border-stone-200', 'bg-white');
+    });
+    card.classList.remove('border', 'border-stone-200', 'bg-white');
+    card.classList.add('border-2', 'border-teal-600', 'bg-teal-50/40');
+    renderLayerDetail(card.dataset.layer);
+  });
+});
+
+function renderRolesTable(filter = '') {
+  const q = filter.toLowerCase();
+  const tbody = document.getElementById('roles-table-body');
+  const filtered = ROLES_DATA.filter(r =>
+    r.code.toLowerCase().includes(q) ||
+    r.name.toLowerCase().includes(q) ||
+    r.scope.toLowerCase().includes(q)
+  );
+  tbody.innerHTML = filtered.map(r => `
+    <tr class="hover:bg-stone-50">
+      <td class="py-2.5 px-3 font-mono font-bold text-teal-700">${r.code}</td>
+      <td class="py-2.5 px-3 font-semibold text-slate-900 whitespace-nowrap">${r.name}</td>
+      <td class="py-2.5 px-3 text-xs text-slate-600">${r.scope}</td>
+    </tr>
+  `).join('');
+}
+document.getElementById('role-search').addEventListener('input', e => renderRolesTable(e.target.value));
+
+// --- CATALOG & MATERIALS ---
+let currentRoleFilter = 'ALL';
+
+function renderCatalog() {
+  const search = document.getElementById('catalog-search').value.toLowerCase();
+  const nature = document.getElementById('catalog-nature-filter').value;
+  const filtered = CATALOG_DATA.filter(item => {
+    const matchRole = currentRoleFilter === 'ALL' || item.role === currentRoleFilter;
+    const matchNature = nature === 'ALL' || item.nature === nature;
+    const matchText = !search ||
+      item.category.toLowerCase().includes(search) ||
+      item.families.toLowerCase().includes(search) ||
+      item.types.toLowerCase().includes(search);
+    return matchRole && matchNature && matchText;
+  });
+
+  document.getElementById('catalog-count').textContent = `Affichage de ${filtered.length} catégorie(s) sur ${CATALOG_DATA.length}`;
+  document.getElementById('catalog-table-body').innerHTML = filtered.map(item => `
+    <tr class="hover:bg-stone-50 align-top">
+      <td class="py-3 px-3">
+        <div class="font-semibold text-slate-900">${item.category}</div>
+        <span class="inline-block mt-0.5 text-[11px] px-2 py-0.5 rounded bg-stone-100 text-slate-600">${item.nature}</span>
+      </td>
+      <td class="py-3 px-3 font-mono font-bold text-teal-700">${item.role}</td>
+      <td class="py-3 px-3 font-mono text-xs text-slate-800">${item.families}</td>
+      <td class="py-3 px-3 font-mono text-xs text-slate-600">${item.types}</td>
+    </tr>
+  `).join('');
+}
+
+document.querySelectorAll('.role-filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    currentRoleFilter = btn.dataset.role;
+    document.querySelectorAll('.role-filter-btn').forEach(b => {
+      b.className = 'role-filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-white text-slate-700 border border-stone-300 hover:bg-stone-100';
+    });
+    btn.className = 'role-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-teal-700 text-white';
+    renderCatalog();
+  });
+});
+
+document.getElementById('catalog-search').addEventListener('input', renderCatalog);
+document.getElementById('catalog-nature-filter').addEventListener('change', renderCatalog);
+
+function renderMaterials() {
+  document.getElementById('materials-table-body').innerHTML = MATERIALS_DATA.map(m => `
+    <tr class="hover:bg-stone-50">
+      <td class="py-2 px-2.5 font-semibold text-slate-900">${m.family}</td>
+      <td class="py-2 px-2.5 font-mono text-teal-800">${m.ok}</td>
+      <td class="py-2 px-2.5 text-slate-500 line-through">${m.bad}</td>
+    </tr>
+  `).join('');
+}
+
+// --- PARAMETERS TABLE ---
+let currentParamGroup = 'ALL';
+
+function renderParams() {
+  const filtered = PARAMS_DATA.filter(p => currentParamGroup === 'ALL' || p.group === currentParamGroup);
+  document.getElementById('params-table-body').innerHTML = filtered.map(p => `
+    <tr class="hover:bg-stone-50">
+      <td class="py-2.5 px-3 font-mono font-bold text-slate-900">${p.name}</td>
+      <td class="py-2.5 px-3 text-slate-600">${p.source}</td>
+      <td class="py-2.5 px-3 font-mono text-teal-800">${p.example}</td>
+      <td class="py-2.5 px-3 text-slate-600">${p.role}</td>
+    </tr>
+  `).join('');
+}
+
+document.querySelectorAll('.param-filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    currentParamGroup = btn.dataset.pgroup;
+    document.querySelectorAll('.param-filter-btn').forEach(b => {
+      b.className = 'param-filter-btn px-2.5 py-1 rounded bg-stone-100 text-slate-700 hover:bg-stone-200';
+    });
+    btn.className = 'param-filter-btn px-2.5 py-1 rounded bg-teal-700 text-white font-medium';
+    renderParams();
+  });
+});
+
+// --- GATEKEEPER CHECKLIST ---
+const checkedState = new Set();
+
+function renderGatekeeper() {
+  const list = document.getElementById('gatekeeper-list');
+  list.innerHTML = GATEKEEPER_ITEMS.map(item => {
+    const isChecked = checkedState.has(item.id);
+    return `
+      <label class="flex items-start gap-3 p-4 rounded-xl border cursor-pointer transition-all ${isChecked ? 'bg-teal-50/60 border-teal-400' : 'bg-stone-50 border-stone-200 hover:border-stone-300'}">
+        <input type="checkbox" data-gk="${item.id}" ${isChecked ? 'checked' : ''} class="mt-0.5 h-4 w-4 rounded text-teal-700 focus:ring-teal-600">
+        <div class="text-xs">
+          <div class="font-bold text-slate-900">${item.title}</div>
+          <p class="text-slate-600 mt-1 leading-relaxed">${item.desc}</p>
+        </div>
+      </label>
+    `;
+  }).join('');
+
+  document.querySelectorAll('[data-gk]').forEach(cb => {
+    cb.addEventListener('change', () => {
+      if (cb.checked) checkedState.add(cb.dataset.gk);
+      else checkedState.delete(cb.dataset.gk);
+      updateGatekeeperScore();
+      renderGatekeeper();
+    });
+  });
+}
+
+function updateGatekeeperScore() {
+  const total = GATEKEEPER_ITEMS.length;
+  const count = checkedState.size;
+  const pct = Math.round((count / total) * 100);
+  document.getElementById('gatekeeper-score').textContent = `${count} / ${total} (${pct}%)`;
+  document.getElementById('gatekeeper-bar').style.width = `${pct}%`;
+}
+
+document.getElementById('reset-gatekeeper-btn').addEventListener('click', () => {
+  checkedState.clear();
+  updateGatekeeperScore();
+  renderGatekeeper();
+});
+
+// --- CHARTS INITIALIZATION ---
+function initCharts() {
+  const ctxCat = document.getElementById('catalogChart').getContext('2d');
+  new Chart(ctxCat, {
+    type: 'doughnut',
+    data: {
+      labels: ['Architecture (A)', 'Structure (S)', 'CVC / Fluides (M)', 'Plomberie (P)', 'Électricité (E)', 'Annotations / Général (Z)'],
+      datasets: [{
+        data: [11, 2, 1, 1, 1, 1],
+        backgroundColor: ['#0F766E', '#1E293B', '#0284C7', '#0D9488', '#D97706', '#64748B'],
+        borderWidth: 2,
+        borderColor: '#FFFFFF'
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          position: 'right',
+          labels: { boxWidth: 10, font: { size: 10 } }
+        }
+      }
+    }
+  });
+
+  const ctxParams = document.getElementById('paramsChart').getContext('2d');
+  new Chart(ctxParams, {
+    type: 'bar',
+    data: {
+      labels: ['COBie / DOE', 'Performance / RE2020', 'IFC Natif', 'Uniclass 2015'],
+      datasets: [{
+        label: 'Nombre de paramètres',
+        data: [5, 4, 2, 2],
+        backgroundColor: ['#0F766E', '#D97706', '#1E293B', '#0284C7'],
+        borderRadius: 6
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false }
+      },
+      scales: {
+        x: { beginAtZero: true, ticks: { stepSize: 1, font: { size: 10 } } },
+        y: { ticks: { font: { size: 10 } } }
+      }
+    }
+  });
+}
+
+// --- BOOTSTRAP ---
+window.addEventListener('DOMContentLoaded', () => {
+  renderBuilderFields();
+  runAudit();
+  renderLayerDetail('1');
+  renderRolesTable();
+  renderCatalog();
+  renderMaterials();
+  renderParams();
+  renderGatekeeper();
+  initCharts();
+});
+</script>
+</body>
+</html>
